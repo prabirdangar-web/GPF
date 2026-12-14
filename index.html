@@ -145,6 +145,26 @@ table.formtbl th{background:#eef2f6;}
   #printArea .docpage{margin-bottom:0;}
   .docpage.lp{padding-top:var(--pad-gap,7.2cm);}
 }
+/* ---------- School letterhead PAD (printed header, data from school record) ---------- */
+  .pad-head{ font-family:'Noto Sans Bengali','Nirmala UI','Segoe UI',Arial,sans-serif; color:#000; margin:0 0 4mm; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .pad-head .ph-info{ display:flex; justify-content:center; flex-wrap:wrap; gap:1mm 6mm; background:#f0f0f0; border:1px solid #000; border-radius:6px; padding:1mm 3mm; font-size:8.5pt; font-weight:700; margin-bottom:1.5mm; }
+  .pad-head .ph-info .sep{ color:#888; font-weight:400; }
+  .pad-head .ph-box{ border-top:3px solid #000; border-bottom:2.5px solid #000; text-align:center; }
+  .pad-head .ph-title{ padding:2mm 2mm 1.5mm; }
+  .pad-head .ph-en{ font-size:19pt; font-weight:800; color:#0a4f8f; text-transform:uppercase; letter-spacing:.3px; line-height:1.15; }
+  .pad-head .ph-bn{ font-size:16pt; font-weight:800; line-height:1.25; background:linear-gradient(180deg,#FF9933 0%,#FF9933 32%,#1a1a1a 32%,#1a1a1a 68%,#128807 68%,#128807 100%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent; -webkit-text-stroke:.4px rgba(0,0,0,.35); }
+  .pad-head .ph-estd{ display:inline-block; margin-top:1.5mm; font-size:10pt; font-weight:700; border:1.5px solid #000; border-radius:999px; padding:.6mm 5mm; background:#f7f7f7; }
+  .pad-head .ph-contact{ background:#f7f7f7; border-top:1.5px solid #000; padding:1mm 3mm; }
+  .pad-head .ph-addr{ font-weight:700; font-size:10.5pt; line-height:1.25; }
+  .pad-head .ph-memo{ display:flex; justify-content:space-between; align-items:center; margin-top:1.5mm; padding:1.2mm 3mm; font-size:10.5pt; font-weight:600; background:#f8fafc; border:1px solid #dde3ea; border-radius:5px; }
+  .pad-head .ph-memo .mb{ display:inline-block; min-width:28mm; height:5.5mm; vertical-align:middle; margin-left:2mm; background:#fff; border:1px solid #d7dce2; border-radius:3px; }
+  .pad-head .ph-row{ display:flex; flex-wrap:wrap; justify-content:center; gap:.5mm 4mm; font-size:8.5pt; margin-top:.5mm; }
+  .pad-head .ph-row .sep{ width:1px; height:3mm; background:rgba(0,0,0,.4); align-self:center; }
+/* GPF: letter sheets (.lp) with the school letterhead printed on top instead of the blank pre-printed-pad gap */
+.docpage.lp.pad-page{padding-top:12mm;}
+.docpage.pad-page .pad-head{margin-bottom:6mm;}
+@media print{ .docpage.lp.pad-page{padding-top:12mm;} .pad-head, .pad-head *{-webkit-print-color-adjust:exact;print-color-adjust:exact;} }
+
 footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;color:#7c8b9b;}
 </style>
 </head>
@@ -283,6 +303,13 @@ footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;co
       <div class="field wide"><label>School Address</label><input data-f="schoolAddress"></div>
       <div class="field"><label>School e-mail ID</label><input data-f="schoolMailId"></div>
       <div class="field"><label>HOI Mobile No</label><input data-f="hoiMobile"></div>
+      <div class="field"><label>UDISE / DISE Code of School</label><input data-f="diseCode"><div class="hint">11-digit UDISE. If the school is already in the shared school list, the other blank school fields below are filled automatically.</div></div>
+      <div class="field"><label>School Name (Bengali) — letterhead</label><input data-f="schoolNameBn"></div>
+      <div class="field"><label>Estd. Year — letterhead</label><input data-f="schoolEstd"></div>
+      <div class="field"><label>School Index No. — letterhead</label><input data-f="schoolIndexNo"></div>
+      <div class="field"><label>H.S. Code — letterhead</label><input data-f="schoolHsCode"></div>
+      <div class="field"><label>VTC Code — letterhead</label><input data-f="schoolVtcCode"></div>
+      <div class="field"><label>School Landline — letterhead</label><input data-f="schoolLandline"></div>
       <div class="field wide"><label>A.I. of Schools (S.E.) Office Address</label>
         <select data-f="aiOfficeAddress">
           <option value="">— Select A.I. Office —</option>
@@ -661,6 +688,10 @@ footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;co
         </div>
       </div>
       <div class="wrow">
+        <div class="wgrp" title="Print the school letterhead (pad) on the school-letter sheets, using the school data of the record. Blank items are hidden; click any text to edit.">
+          <label><input type="checkbox" id="wPadOn"> Print school letterhead (pad)</label>
+          <button class="wb txt" id="wPadFetch" title="Re-fetch the letterhead from the school record / shared school list">↻ Fetch pad</button>
+        </div>
         <div class="wgrp" title="Blank area kept at the top of each sheet for the school's own letter-pad">
           <label>Top gap <input type="number" id="padGapLive" min="0" max="20" step="0.1"> cm</label>
           <button class="wb txt" data-lh="0">0</button><button class="wb txt" data-lh="5">5</button><button class="wb txt" data-lh="6">6</button><button class="wb txt" data-lh="7.2">7.2</button><button class="wb txt" data-lh="8">8</button><button class="wb txt" data-lh="9">9</button>
@@ -780,6 +811,7 @@ function blankRecord(){
   return {
     id: 'rec_' + Date.now(),
     schoolName:'', schoolAddress:'', schoolMailId:'', hoiMobile:'',
+    diseCode:'', schoolNameBn:'', schoolEstd:'', schoolIndexNo:'', schoolHsCode:'', schoolVtcCode:'', schoolLandline:'', padPrintOn:false,
     aiOfficeAddress:'', aiOfficeCode:'9999', hoiStatus:'TEACHER-IN-CHARGE', adminStatus:'President [M.C.]', presidentName:'',
     staffName:'', staffSex:'', designation:'', employeeCode:'', pfAccNo:'', prevSchool:'',
     dob:'', dofj:'', dojSchool:'', dor:'', causeOfClaim:'SUPERANNUATION RETIREMENT',
@@ -1044,6 +1076,8 @@ function pensionToGpf(p){
   const out = {};
   const put = (k, v) => { if(v !== undefined && v !== null && String(v).trim() !== '') out[k] = (typeof v === 'string') ? v.trim() : v; };
   // School / office
+  put('diseCode', p.diseCode); put('schoolNameBn', p.schoolNameBn); put('schoolEstd', p.schoolEstd); put('schoolIndexNo', p.schoolIndexNo);
+  put('schoolHsCode', p.schoolHsCode); put('schoolVtcCode', p.schoolVtcCode); put('schoolLandline', p.schoolLandline);
   put('schoolName', p.schoolName); put('schoolAddress', p.schoolAddress); put('schoolMailId', p.schoolMail);
   put('hoiMobile', p.hoiMobile); put('treasury', p.treasury);
   put('hoiStatus', p.hoiStatus); put('adminStatus', p.adminStatus); put('presidentName', p.adminName);
@@ -2470,7 +2504,7 @@ function previewSingle(d){
   if(!rec){ alert('Select or create a record first.'); return; }
   readForm();
   document.getElementById('printArea').innerHTML = d.fn(rec);
-  applyPadGap(rec);
+  applyPadGap(rec); applyPad(rec);
   window.__regen = ()=>previewSingle(d);
   document.getElementById('previewWrap').classList.add('show');
 }
@@ -2492,7 +2526,7 @@ document.getElementById('btnPrintAll').addEventListener('click', ()=>{
   let html = '';
   activeDocs().forEach(d=>{ html += d.fn(rec); });
   document.getElementById('printArea').innerHTML = html;
-  applyPadGap(rec);
+  applyPadGap(rec); applyPad(rec);
   window.__regen = ()=>document.getElementById('btnPrintAll').click();
   document.getElementById('previewWrap').classList.add('show');
 });
@@ -2615,7 +2649,7 @@ document.getElementById('btnPrintAll').addEventListener('click', ()=>{
   tool.addEventListener('click', e=>{
     const b=e.target.closest('.wb'); if(!b) return;
     if(b.dataset.lh!==undefined){ const gap=$id('padGapLive'); gap.value=b.dataset.lh; gap.dispatchEvent(new Event('input')); return; }
-    if(b.dataset.w) act(b.dataset.w);
+    if(b.dataset.w){ act(b.dataset.w); if(['lpThis','lpAll','sheet'].includes(b.dataset.w)) applyPad(currentRecord()); }
   });
   $id('wTopSp').addEventListener('change', e=>{
     const p=pageAtCursor(); if(!p){ msg('Click inside a sheet first.'); return; }
@@ -2644,6 +2678,141 @@ document.getElementById('btnPrintAll').addEventListener('click', ()=>{
   PA.addEventListener('click', e=>{ if(e.target.tagName==='IMG') lastImg=e.target; });
   PA.addEventListener('keydown', e=>{ if(e.key==='Tab' && !e.shiftKey){ e.preventDefault(); document.execCommand('insertHTML',false,'&emsp;&emsp;'); } });
 })();
+
+/* ============================================================
+   SCHOOL LETTERHEAD PAD (same as the Pension app) — printed on the school letters (.lp sheets)
+   data: school fields of the record (blank items hidden) + built-in / shared school list
+   ============================================================ */
+function escapeHtml(x){ return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function proper(s){ return String(s||"").toLowerCase().replace(/(^|[\s(\[.\-\/])([a-z])/g,(m,a,b)=>a+b.toUpperCase()); }
+const PAD_DEFAULT_SCHOOLS = [{
+  nameEn:"Taldangra Fulmati High School (H.S.)", nameBn:"তালডাংরা ফুলমতি উচ্চ বিদ্যালয় (উ.মা.)", estd:"1956", indexNo:"U1-083",
+  udise:"19132104401", hsCode:"114071", vtcCode:"5006", landline:"03243-265114", email:"highschooltaldangrafulmati@gmail.com"
+},{
+  nameEn:"Mission Girls' High School [H.S.]", nameBn:"", estd:"", indexNo:"J1-190",
+  udise:"19132302104", hsCode:"114019", vtcCode:"", landline:"03242-253862", mobile:"9932370329", email:"mghschool01@gmail.com",
+  addr:"P.O. BANKURA, Sub-Div – BANKURA, Dist – BANKURA, West Bengal"
+}];
+function padNorm(x){ return String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,""); }
+function padIsNA(v){ const u = String(v==null?"":v).trim().toUpperCase(); return !u || u==="NA" || u==="N/A" || u==="NONE" || u==="NULL" || u==="@GMAIL.COM"; }
+function padDbMatch(name){
+  const n = padNorm(name); if(!n) return null;
+  let list = PAD_DEFAULT_SCHOOLS.slice();
+  try{ const sv = JSON.parse(localStorage.getItem("school_database")||"null"); if(Array.isArray(sv)) list = sv.map(x=>({nameEn:x.nameEn,nameBn:x.nameBn,estd:x.estd,indexNo:x.indexNo,udise:x.udise,hsCode:x.hsCode,vtcCode:x.vtcCode,landline:x.landlineEn||x.landlineBn,email:x.email,mobile:x.mobileEn||x.mobileBn,addr:x.addrEn||x.addrBn})).concat(list); }catch(e){}
+  return list.find(x=>padNorm(x.nameEn)===n) || null;
+}
+function padData(t){
+  const db = padDbMatch(t.schoolName) || {};
+  const pick = (a,b)=> !padIsNA(a) ? String(a).trim() : (!padIsNA(b) ? String(b).trim() : "");
+  const st = String(t.hoiStatus||"").toUpperCase();
+  const label = /TEACHER.?IN.?CHARGE|T\.?I\.?C/.test(st) ? "T.I.C." : (/HEAD/.test(st) || !st ? "H.M." : proper(t.hoiStatus));
+  return {
+    nameEn: pick(t.schoolName,""), nameBn: pick(t.schoolNameBn, db.nameBn),
+    estd: pick(t.schoolEstd, db.estd), indexNo: pick(t.schoolIndexNo, db.indexNo), udise: pick(t.diseCode, db.udise),
+    hs: pick(t.schoolHsCode, db.hsCode), vtc: pick(t.schoolVtcCode, db.vtcCode),
+    addr: pick(t.schoolAddress, db.addr), landline: pick(t.schoolLandline, db.landline),
+    mobile: pick(t.hoiMobile, db.mobile), label, email: pick(t.schoolMailId, db.email)
+  };
+}
+const PAD_W = 176; let _padCv;
+function padTw(txt, weight, pt, ls){
+  try{ _padCv = _padCv || document.createElement("canvas"); const c = _padCv.getContext("2d");
+    c.font = weight+" "+(pt*96/72)+'px "Noto Sans Bengali","Nirmala UI","Segoe UI",Arial,sans-serif';
+    return c.measureText(String(txt)).width + (ls||0)*String(txt).length; }catch(e){ return String(txt).length*pt*0.6; }
+}
+function padFit(txts, weight, base, min, availMm, fixedMm, ls){
+  const MM = 96/25.4, avail = availMm*MM*0.96 - (fixedMm||0)*MM; let tot = 0;
+  [].concat(txts).forEach(x=>{ tot += padTw(x, weight, base, ls); });
+  if(!tot || tot<=avail || avail<=0) return base;
+  return Math.max(min, Math.floor(base*avail/tot*10)/10);
+}
+/* ===== shared school list in Firebase (tfhs/schoolLetterheads): same list for pension, sb, arrear and GPF ===== */
+const SH_DOC = "schoolLetterheads"; let shSig = "";
+function shStd(d){ return {udise:d.udise, nameEn:d.nameEn, nameBn:d.nameBn, estd:d.estd, indexNo:d.indexNo, hs:d.hs, vtc:d.vtc, landline:d.landline, mobile:d.mobile, email:d.email, addr:d.addr}; }
+function sharedSchoolSave(d){
+  try{
+    const k = String(d.udise||"").replace(/\D/g,"");
+    if(!auth.currentUser || k.length<11 || !d.nameEn) return;
+    const o = {}; Object.entries(shStd(d)).forEach(([a,b])=>{ if(b!=null && String(b).trim()!=="") o[a]=String(b).trim(); }); o.udise = k;
+    const sig = JSON.stringify(o); if(sig===shSig) return; shSig = sig;
+    db.collection("tfhs").doc(SH_DOC).set({schools:{[k]:o}, updatedAt:firebase.firestore.FieldValue.serverTimestamp()}, {merge:true})
+      .catch(e=>{ shSig=""; console.warn("School list not saved to Firebase:", e.message); });
+  }catch(e){}
+}
+async function sharedSchoolGet(code){
+  const k = String(code||"").replace(/\D/g,"");
+  if(!auth.currentUser || k.length<5) return null;
+  const snap = await db.collection("tfhs").doc(SH_DOC).get();
+  const sc = (snap.exists && snap.data().schools) || {};
+  return sc[k] || null;
+}
+/* fill blank school fields of the record from the shared list (by UDISE); returns number of fields filled */
+async function sharedAutofillRec(rec){
+  const code = String(rec.diseCode||"").replace(/\D/g,""); if(code.length<11) return 0;
+  let s = null; try{ s = await sharedSchoolGet(code); }catch(e){ return 0; }
+  if(!s) return 0;
+  const map = {schoolName:s.nameEn, schoolNameBn:s.nameBn, schoolEstd:s.estd, schoolIndexNo:s.indexNo, schoolHsCode:s.hs, schoolVtcCode:s.vtc,
+               schoolLandline:s.landline, schoolMailId:s.email, hoiMobile:s.mobile, schoolAddress:s.addr};
+  let n = 0;
+  Object.keys(map).forEach(k=>{ if(padIsNA(rec[k]) && !padIsNA(map[k])){ rec[k] = String(map[k]).trim(); n++; } });
+  return n;
+}
+function padHeadHtml(t){
+  const d = padData(t), e = x=>escapeHtml(x);
+  sharedSchoolSave(d);
+  const info = [["INDEX NO",d.indexNo],["UDISE",d.udise],["H.S. CODE",d.hs],["VTC CODE",d.vtc]].filter(x=>x[1]);
+  const infoPt = info.length ? padFit(info.map(x=>x[0]+" : "+x[1]), 700, 8.5, 6, PAD_W, (info.length*2-2)*6+(info.length-1)+6.5) : 8.5;
+  const infoHtml = info.length ? `<div class="ph-info" style="font-size:${infoPt}pt">${info.map((x,i)=>(i?`<span class="sep">|</span>`:"")+`<span>${x[0]} : ${e(x[1])}</span>`).join("")}</div>` : "";
+  const row = [], rowT = [];
+  if(d.landline){ rowT.push("\u260e Landline : "+d.landline); row.push(`<span>\u260e Landline : <b>${e(d.landline)}</b></span>`); }
+  if(d.mobile){ rowT.push("\ud83d\udcde "+d.mobile+" ("+d.label+")"); row.push(`<span>\ud83d\udcde <b>${e(d.mobile)}</b> (${e(d.label)})</span>`); }
+  if(d.email){ rowT.push("\ud83d\udce7 "+d.email); row.push(`<span>\ud83d\udce7 ${e(d.email)}</span>`); }
+  const rowPt = rowT.length ? padFit(rowT, 600, 8.5, 6, PAD_W-6, (rowT.length*2-2)*4+1) : 8.5;
+  const rowHtml = row.length ? `<div class="ph-row" style="font-size:${rowPt}pt">${row.join('<span class="sep"></span>')}</div>` : "";
+  const addrPt = d.addr ? padFit(d.addr, 700, 10.5, 8, PAD_W-6) : 10.5;
+  const addrHtml = d.addr ? `<div class="ph-addr" style="font-size:${addrPt}pt">${e(d.addr)}</div>` : "";
+  const contact = (addrHtml||rowHtml) ? `<div class="ph-contact">${addrHtml}${rowHtml}</div>` : "";
+  const enPt = d.nameEn ? padFit(d.nameEn.toUpperCase(), 800, 19, 11, PAD_W-4, 0, 0.3) : 19;
+  const bnPt = d.nameBn ? padFit(d.nameBn, 800, 16, 9.5, PAD_W-4) : 16;
+  return `<div class="pad-head">${infoHtml}<div class="ph-box"><div class="ph-title">`
+    + (d.nameEn ? `<div class="ph-en" style="font-size:${enPt}pt">${e(d.nameEn)}</div>` : "")
+    + (d.nameBn ? `<div class="ph-bn" style="font-size:${bnPt}pt">${e(d.nameBn)}</div>` : "")
+    + (d.estd ? `<div class="ph-estd">Estd. ${e(d.estd)}</div>` : "")
+    + `</div>${contact}</div>`
+    + `<div class="ph-memo"><div>Memo No. :<span class="mb">&nbsp;</span></div><div>Date :<span class="mb">&nbsp;</span></div></div></div>`;
+}
+/* put / remove the letterhead at the top of every letter sheet (.lp) of the preview */
+function applyPad(rec){
+  const area = document.getElementById('printArea'); if(!area || !rec) return;
+  const on = !!rec.padPrintOn;
+  const cb = document.getElementById('wPadOn'); if(cb) cb.checked = on;
+  area.querySelectorAll('.docpage').forEach(p=>{
+    const old = p.querySelector(':scope > .pad-head');
+    const want = on && p.classList.contains('lp');
+    p.classList.toggle('pad-page', want);
+    if(want && !old) p.insertAdjacentHTML('afterbegin', padHeadHtml(rec));
+    else if(!want && old) old.remove();
+  });
+}
+document.getElementById('wPadOn').addEventListener('change', e=>{
+  const rec = currentRecord(); if(!rec) return;
+  rec.padPrintOn = e.target.checked; saveStore(); applyPad(rec);
+});
+document.getElementById('wPadFetch').addEventListener('click', async ()=>{
+  const rec = currentRecord(); if(!rec) return;
+  const n = await sharedAutofillRec(rec);
+  if(n){ saveStore(); fillForm(); }
+  if(!rec.padPrintOn){ rec.padPrintOn = true; saveStore(); }
+  document.querySelectorAll('#printArea .docpage > .pad-head').forEach(h=>h.remove());
+  applyPad(rec);
+  const m = document.getElementById('wMsg'); if(m){ m.textContent = n ? ('Letterhead re-fetched; '+n+' blank school field(s) filled from the shared school list.') : 'Letterhead re-fetched from the school record. Blank items are hidden.'; }
+});
+/* UDISE typed -> fill the other blank school fields from the shared list */
+document.querySelector('[data-f="diseCode"]').addEventListener('change', async ()=>{
+  const rec = currentRecord(); if(!rec) return; readForm();
+  const n = await sharedAutofillRec(rec);
+  if(n){ saveStore(); fillForm(); }
+});
 
 /* ============================================================
    INIT
