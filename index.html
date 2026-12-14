@@ -110,6 +110,9 @@ table.formtbl th{background:#eef2f6;}
 
 
 /* ---------- Word-style editor toolbar ---------- */
+#wstrip{display:flex;gap:6px;align-items:center;background:#f3f5f8;border:1px solid #c3cbd5;border-radius:8px;padding:4px 8px;margin-bottom:4px;box-shadow:0 3px 10px rgba(0,0,0,.35);}
+#previewBar.collapsed #wtool{display:none;}
+#previewBar #wtool{max-height:60vh;overflow:auto;}
 #wtool{background:#f3f5f8;border:1px solid #c3cbd5;border-radius:8px;padding:6px 8px;box-shadow:0 3px 10px rgba(0,0,0,.35);}
 .wrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:2px 0;}
 .wgrp{display:flex;align-items:center;gap:2px;padding:0 6px;border-right:1px solid #d3d8de;flex-wrap:wrap;}
@@ -643,6 +646,7 @@ footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;co
 
 <div id="previewWrap">
   <div id="previewBar">
+    <div id="wstrip"><button type="button" id="wToggle" class="wb txt" title="Show / hide the typing toolbar">🛠 Typing tools ▲ Hide</button><span style="flex:1"></span><button class="wb pri" onclick="window.print()">🖨 Print</button><button class="wb pri" onclick="closePreview()">✕ Close</button></div>
     <div id="wtool">
       <div class="wrow">
         <div class="wgrp">
@@ -2903,6 +2907,17 @@ function init(){
   buildDocGrid();
 }
 init();
+</script>
+<script>
+(function(){
+  const bar=document.getElementById('previewBar'), btn=document.getElementById('wToggle');
+  if(!bar||!btn) return;
+  let c; try{ c=localStorage.getItem('gpfToolsCollapsed'); }catch(e){}
+  c = (c===null||c===undefined) ? (window.innerHeight<760) : (c==='1');
+  function apply(){ bar.classList.toggle('collapsed',c); btn.textContent = c ? '🛠 Typing tools ▼ Show' : '🛠 Typing tools ▲ Hide'; }
+  btn.addEventListener('click',()=>{ c=!c; try{localStorage.setItem('gpfToolsCollapsed',c?'1':'0');}catch(e){} apply(); });
+  apply();
+})();
 </script>
 </body>
 </html>
