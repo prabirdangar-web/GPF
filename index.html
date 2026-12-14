@@ -826,10 +826,10 @@ function loadStore(){
 }
 function saveStore(){
   localStorage.setItem(STORE_KEY, JSON.stringify(records));
-  if(!isAdmin) return; // view-only users' edits stay local and are not pushed to the shared cloud copy
+  if(!isAdmin) return Promise.resolve({local:true}); // view-only users' edits stay local and are not pushed to the shared cloud copy
   setSyncStatus('☁ Saving…', '#1e3a8a');
-  gpfDocRef.set({records: records, updatedAt: new Date().toISOString()})
-    .then(()=> setSyncStatus('☁ Synced', '#065f46'))
+  return gpfDocRef.set({records: records, updatedAt: new Date().toISOString()})
+    .then(()=>{ setSyncStatus('☁ Synced', '#065f46'); return {ok:true}; })
     .catch((err)=>{
       console.error('Firestore save failed:', err.code, err.message, err);
       // Show the real reason instead of a generic message — 'permission-denied'
@@ -838,6 +838,7 @@ function saveStore(){
       // or 'network-request-failed' means an actual connectivity problem.
       const reason = err.code ? `⚠ Save failed: ${err.code}` : '⚠ Save failed - check connection';
       setSyncStatus(reason, '#b91c1c');
+      return {ok:false, reason: err.code || 'network'};
     });
 }
 
@@ -1194,8 +1195,12 @@ document.getElementById('btnNew').addEventListener('click', ()=>{
 });
 document.getElementById('btnSave').addEventListener('click', ()=>{
   if(!isAdmin){ alert('Please log in as admin to save.'); return; }
-  readForm(); saveStore(); refreshRecordSelect();
-  alert('Record saved to browser storage.');
+  readForm(); refreshRecordSelect();
+  setSyncStatus('☁ Saving…', '#1e3a8a');
+  saveStore().then(res=>{
+    if(res && res.ok) alert('✅ Record saved ONLINE (Firebase) and in this browser.');
+    else alert('⚠ Saved in this browser only — NOT saved online.\nReason: ' + ((res && res.reason) || 'unknown') + '\nCheck internet / admin login / Firestore rules, then press Save again.');
+  });
 });
 document.getElementById('btnDelete').addEventListener('click', ()=>{
   if(!isAdmin){ alert('Please log in as admin to delete.'); return; }
