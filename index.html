@@ -75,8 +75,8 @@ table.led tfoot td{font-weight:700;background:#f7fafc;}
 }
 /* Wide screens: typing tools become a vertical side panel so they never cover the document */
 @media screen and (min-width:1200px){
-  #previewWrap.show{padding-left:350px;}
-  #previewBar{position:fixed;left:14px;top:14px;width:320px;max-width:none;margin:0;}
+  #previewWrap.show{padding-left:390px;}
+  #previewBar{position:fixed;left:48px;top:14px;width:320px;max-width:none;margin:0;}
   #previewBar #wtool{max-height:calc(100vh - 80px);overflow-y:auto;}
   #previewBar .wrow{flex-direction:column;align-items:stretch;gap:6px;margin:6px 0;}
   #previewBar .wgrp{border-right:none;border-bottom:1px solid #e1e5ea;padding:0 0 6px;gap:4px;}
@@ -212,7 +212,7 @@ footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;co
 </head>
 <body>
 
-<button id="floatSave" class="admin-only" type="button" title="Save record (Ctrl+S)" style="position:fixed;left:14px;bottom:14px;z-index:40;padding:10px 18px;border-radius:24px;border:none;background:#c9971c;color:#2a1d00;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.35);">💾 Save</button>
+<button id="floatSave" class="admin-only" type="button" title="Save record (Ctrl+S)" style="position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:130;padding:14px 8px;border-radius:0 12px 12px 0;border:none;background:#c9971c;color:#2a1d00;font-weight:700;font-size:13px;cursor:pointer;box-shadow:2px 3px 10px rgba(0,0,0,.4);writing-mode:vertical-rl;letter-spacing:1px;">💾 SAVE</button>
 <div id="syncStatus" style="position:fixed;bottom:10px;right:10px;background:#0f172a;color:#fff;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:600;z-index:999;box-shadow:0 2px 6px rgba(0,0,0,.2);">Connecting…</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -2968,12 +2968,9 @@ init();
   fb.addEventListener('click',()=>document.getElementById('btnSave').click());
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey) && (e.key==='s'||e.key==='S')){
-      if(document.getElementById('previewWrap').classList.contains('show')) return; // preview: leave the browser's own Ctrl+S
       e.preventDefault(); if(document.body.classList.contains('is-admin')) document.getElementById('btnSave').click();
     }
   });
-  const pw=document.getElementById('previewWrap');
-  new MutationObserver(()=>{ fb.style.visibility = pw.classList.contains('show') ? 'hidden' : ''; }).observe(pw,{attributes:true,attributeFilter:['class']});
 })();
 </script>
 </body>
