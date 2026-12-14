@@ -66,6 +66,15 @@ table.led tfoot td{font-weight:700;background:#f7fafc;}
 #previewWrap.show{display:block;}
 #previewBar{max-width:230mm;margin:0 auto 10px;display:block;position:sticky;top:-24px;z-index:60;}
 #previewBar button{padding:8px 16px;border-radius:6px;border:1px solid #fff;background:var(--navy);color:#fff;cursor:pointer;font-size:12.5px;}
+/* Wide screens: typing tools become a vertical side panel so they never cover the document */
+@media screen and (min-width:1200px){
+  #previewWrap.show{padding-left:350px;}
+  #previewBar{position:fixed;left:14px;top:14px;width:320px;max-width:none;margin:0;}
+  #previewBar #wtool{max-height:calc(100vh - 80px);overflow-y:auto;}
+  #previewBar .wrow{flex-direction:column;align-items:stretch;gap:6px;margin:6px 0;}
+  #previewBar .wgrp{border-right:none;border-bottom:1px solid #e1e5ea;padding:0 0 6px;gap:4px;}
+  #previewBar .wrow:last-child .wgrp:last-child{border-bottom:none;}
+}
 #printArea{background:#fff;max-width:210mm;margin:0 auto;padding:10px;}
 
 .docpage{width:210mm;min-height:297mm;box-sizing:border-box;margin:0 auto 14px;background:#fff;padding:18mm 16mm;font-family:"Lucida Bright","Lucida Serif","Book Antiqua","Palatino Linotype",Georgia,"Times New Roman",serif;font-size:13px;line-height:1.5;color:#111;position:relative;page-break-after:always;overflow:visible;}
