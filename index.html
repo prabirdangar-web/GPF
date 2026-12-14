@@ -168,13 +168,12 @@ table.formtbl th{background:#eef2f6;}
 
 /* ---------- Final GPF ledger: one A4 landscape sheet per financial year ---------- */
 .docpage.land.lg-page{padding:14mm 16mm 12mm;font-size:11px;line-height:1.35;display:flex;flex-direction:column;}
-.lg-page .lg-head{margin-bottom:3mm;}
-.lg-page .lg-line{font-size:11.5px;margin:0 0 2.2mm;}
-.lg-page .lg-4{display:flex;justify-content:space-between;gap:6mm;}
-.lg-page .lg-fill{display:inline-block;border-bottom:1px dotted #000;padding:0 2mm;font-weight:700;}
-.lg-page .lg-fill.lg-empty{display:inline-block;}
-.lg-page .lg-title{text-align:center;font-weight:700;font-size:13.5px;text-decoration:underline;margin:3mm 0 3mm;line-height:1.45;letter-spacing:.2px;}
-.lg-page .lg-acc{display:flex;justify-content:space-between;border-top:1px solid #444;border-bottom:1px solid #444;padding:1.6mm 0;margin-bottom:3mm;}
+.lg-page .lg-head{margin-bottom:4mm;}
+.lg-page .lg-row{display:flex;align-items:flex-end;gap:2.5mm;font-size:12px;margin-bottom:3mm;}
+.lg-page .lg-lbl{white-space:nowrap;}
+.lg-page .lg-dot{flex:1;min-width:14mm;border-bottom:1px dotted #000;min-height:5mm;padding:0 1.5mm;font-weight:700;white-space:nowrap;overflow:hidden;}
+.lg-page .lg-title{text-align:center;font-weight:700;font-size:14px;text-decoration:underline;margin:4mm 0 4mm;line-height:1.6;letter-spacing:.2px;}
+.lg-page .lg-ref{display:flex;justify-content:space-between;font-size:11.5px;padding-bottom:2mm;border-bottom:1.2px solid #000;}
 .lg-page .lg-fy{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:2mm;}
 .lg-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10.5px;}
 .lg-tbl th,.lg-tbl td{border:1px solid #333;padding:1.4mm 1.6mm;text-align:center;vertical-align:middle;word-wrap:break-word;}
@@ -2125,10 +2124,10 @@ function docLedger(rec){
     const adjRow = calc.roundAdj ? `<tr class="lg-adj"><td class="l" colspan="9">Round-off adjustment of interest (to match NGIPF portal)</td><td class="r">${calc.roundAdj>0?'+':'−'}${fmtNum(Math.abs(calc.roundAdj))}</td><td colspan="2"></td></tr>` : '';
     return `<div class="docpage land lg-page">
       <div class="lg-head">
-        <div class="lg-line">NAME OF THE SCHOOL: ${dotted(rec.schoolName,110)}</div>
-        <div class="lg-line lg-4"><span>P.O. ${dotted(rec.schoolPO,34)}</span><span>P.S. ${dotted(rec.schoolPS,34)}</span><span>SUB. DIV. ${dotted(rec.schoolSubDiv,34)}</span><span>DIST. ${dotted(rec.schoolDist,34)}</span></div>
+        <div class="lg-row"><span class="lg-lbl">NAME OF THE SCHOOL</span><span class="lg-dot">${esc(rec.schoolName)}</span></div>
+        <div class="lg-row"><span class="lg-lbl">P.O.</span><span class="lg-dot">${esc(rec.schoolPO)}</span><span class="lg-lbl">P.S.</span><span class="lg-dot">${esc(rec.schoolPS)}</span><span class="lg-lbl">SUB. DIV.</span><span class="lg-dot">${esc(rec.schoolSubDiv)}</span><span class="lg-lbl">DIST.</span><span class="lg-dot">${esc(rec.schoolDist)}</span></div>
         <div class="lg-title">PARTICULARS IN CONNECTION WITH THE PRAYER<br>FOR FINAL PAYMENT FROM THE PROVIDENT FUND</div>
-        <div class="lg-line lg-acc"><span>Account No. <b>${esc(rec.pfAccNo)}</b> &nbsp;[iOSMS ID: <b>${esc(rec.employeeCode)}</b>]</span><span>Name: <b>${esc(rec.staffName)}</b>${rec.designation?' ; '+esc(rec.designation):''}</span></div>
+        <div class="lg-ref"><span>NGIPF A/C No. <b>${esc(rec.pfAccNo)}</b> [iOSMS ID: <b>${esc(rec.employeeCode)}</b>]</span><span>Name: <b>${esc(rec.staffName)}</b>${rec.designation?' ; <b>'+esc(rec.designation)+'</b>':''}</span></div>
       </div>
       <div class="lg-fy"><b>Financial Year ${esc(fy)}</b><span>(Rate of Interest: ${esc(y.rate)}% p.a.)</span></div>
       <table class="lg-tbl">
