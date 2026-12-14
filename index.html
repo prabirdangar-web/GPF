@@ -169,9 +169,9 @@ table.formtbl th{background:#eef2f6;}
 /* ---------- Final GPF ledger: one A4 landscape sheet per financial year ---------- */
 .docpage.land.lg-page{padding:14mm 16mm 12mm;font-size:11px;line-height:1.35;display:flex;flex-direction:column;}
 .lg-page .lg-head{margin-bottom:4mm;}
-.lg-page .lg-row{display:flex;align-items:flex-end;gap:2.5mm;font-size:12px;margin-bottom:3mm;}
-.lg-page .lg-lbl{white-space:nowrap;}
-.lg-page .lg-dot{flex:1;min-width:14mm;border-bottom:1px dotted #000;min-height:5mm;padding:0 1.5mm;font-weight:700;white-space:nowrap;overflow:hidden;}
+.lg-row{display:flex;align-items:flex-end;gap:2.5mm;font-size:12px;margin-bottom:3mm;}
+.lg-lbl{white-space:nowrap;}
+.lg-dot{flex:1;min-width:14mm;border-bottom:1px dotted #000;min-height:5mm;padding:0 1.5mm;font-weight:700;white-space:nowrap;overflow:hidden;}
 .lg-page .lg-title{text-align:center;font-weight:700;font-size:14px;text-decoration:underline;margin:4mm 0 4mm;line-height:1.6;letter-spacing:.2px;}
 .lg-page .lg-ref{display:flex;justify-content:space-between;font-size:11.5px;padding-bottom:2mm;border-bottom:1.2px solid #000;}
 .lg-page .lg-fy{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:2mm;}
@@ -1862,8 +1862,12 @@ function docFLPF(rec){
   return pageWrap(rec, title, body) .replace('</div></div>', `${sigRight(esc(rec.hoiStatus))}</div></div>`);
 }
 
+function schoolHeadBlock(rec){
+  return `<div class="lg-row"><span class="lg-lbl">NAME OF THE SCHOOL</span><span class="lg-dot">${esc(rec.schoolName)}</span></div>
+    <div class="lg-row"><span class="lg-lbl">P.O.</span><span class="lg-dot">${esc(rec.schoolPO)}</span><span class="lg-lbl">P.S.</span><span class="lg-dot">${esc(rec.schoolPS)}</span><span class="lg-lbl">SUB. DIV.</span><span class="lg-dot">${esc(rec.schoolSubDiv)}</span><span class="lg-lbl">DIST.</span><span class="lg-dot">${esc(rec.schoolDist)}</span></div>`;
+}
 function docFormFinal(rec){
-  const title = `<div class="doc-title">Particulars in Connection with the Prayer<br>for Final Payment from the Provident Fund</div>
+  const title = `${schoolHeadBlock(rec)}<div class="doc-title">Particulars in Connection with the Prayer<br>for Final Payment from the Provident Fund</div>
     <div class="doc-ref">NGIPF A/C No. ${B(esc(rec.pfAccNo))} [iOSMS ID: ${B(esc(rec.employeeCode))}]</div>`;
   const words = numberToWords(amountClaimedNumRounded(rec));
   const body = `
@@ -2319,7 +2323,7 @@ function docMCRBngInt(rec){
 }
 
 function docFormFinalInt(rec){
-  const title = `<div class="doc-title">Particulars in Connection with the Prayer<br>for Payment of Due Interest from the Provident Fund</div>
+  const title = `${schoolHeadBlock(rec)}<div class="doc-title">Particulars in Connection with the Prayer<br>for Payment of Due Interest from the Provident Fund</div>
     <div class="doc-ref">NGIPF A/C No. ${B(esc(rec.pfAccNo))} [iOSMS ID: ${B(esc(rec.employeeCode))}]</div>`;
   const body = `
   <table class="formtbl">
