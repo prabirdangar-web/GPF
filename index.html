@@ -165,6 +165,30 @@ table.formtbl th{background:#eef2f6;}
 .docpage.pad-page .pad-head{margin-bottom:6mm;}
 @media print{ .docpage.lp.pad-page{padding-top:12mm;} .pad-head, .pad-head *{-webkit-print-color-adjust:exact;print-color-adjust:exact;} }
 
+
+/* ---------- Final GPF ledger: one A4 landscape sheet per financial year ---------- */
+.docpage.land.lg-page{padding:14mm 16mm 12mm;font-size:11px;line-height:1.35;display:flex;flex-direction:column;}
+.lg-page .lg-head{margin-bottom:3mm;}
+.lg-page .lg-line{font-size:11.5px;margin:0 0 2.2mm;}
+.lg-page .lg-4{display:flex;justify-content:space-between;gap:6mm;}
+.lg-page .lg-fill{display:inline-block;border-bottom:1px dotted #000;padding:0 2mm;font-weight:700;}
+.lg-page .lg-fill.lg-empty{display:inline-block;}
+.lg-page .lg-title{text-align:center;font-weight:700;font-size:13.5px;text-decoration:underline;margin:3mm 0 3mm;line-height:1.45;letter-spacing:.2px;}
+.lg-page .lg-acc{display:flex;justify-content:space-between;border-top:1px solid #444;border-bottom:1px solid #444;padding:1.6mm 0;margin-bottom:3mm;}
+.lg-page .lg-fy{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:2mm;}
+.lg-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10.5px;}
+.lg-tbl th,.lg-tbl td{border:1px solid #333;padding:1.4mm 1.6mm;text-align:center;vertical-align:middle;word-wrap:break-word;}
+.lg-tbl th{background:#eef2f6;font-weight:700;font-size:9.6px;padding:2mm 1.2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.lg-tbl td.r{text-align:right;padding-right:2.2mm;font-variant-numeric:tabular-nums;}
+.lg-tbl td.l{text-align:left;font-weight:600;}
+.lg-tbl tbody tr{height:8mm;}
+.lg-tbl tfoot td{font-weight:700;background:#f4f6f9;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.lg-tbl tr.lg-adj td{font-style:italic;background:#fafafa;}
+.lg-sum{width:100%;border-collapse:collapse;margin-top:4mm;font-size:10.5px;}
+.lg-sum td{border:1px solid #333;padding:2mm 2.4mm;vertical-align:top;width:16.6%;}
+.lg-sum td b{display:block;font-size:12px;margin-top:1mm;}
+.lg-page .lg-tbl,.lg-page .lg-sum{page-break-inside:avoid;}
+
 footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;color:#7c8b9b;}
 </style>
 </head>
@@ -301,6 +325,10 @@ footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;co
     <div class="grid">
       <div class="field wide"><label>School Name</label><input data-f="schoolName"></div>
       <div class="field wide"><label>School Address</label><input data-f="schoolAddress"></div>
+      <div class="field"><label>P.O. (ledger header)</label><input data-f="schoolPO"></div>
+      <div class="field"><label>P.S. (ledger header)</label><input data-f="schoolPS"></div>
+      <div class="field"><label>Sub. Div. (ledger header)</label><input data-f="schoolSubDiv"></div>
+      <div class="field"><label>Dist. (ledger header)</label><input data-f="schoolDist"></div>
       <div class="field"><label>School e-mail ID</label><input data-f="schoolMailId"></div>
       <div class="field"><label>HOI Mobile No</label><input data-f="hoiMobile"></div>
       <div class="field"><label>UDISE / DISE Code of School</label><input data-f="diseCode"><div class="hint">11-digit UDISE. If the school is already in the shared school list, the other blank school fields below are filled automatically.</div></div>
@@ -571,6 +599,13 @@ footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;co
     <label class="small">Interest Rate (annual, %):</label>
     <input type="number" id="fyRate" step="0.01" style="width:90px;padding:6px;border-radius:5px;border:1px solid #b9c5d1;">
   </div>
+  <div class="yearbar" style="background:#fff8e6;border:1px solid #ecd9a0;border-radius:8px;padding:8px 10px;">
+    <label class="small"><b>Round-off adjustment (₹, ±):</b></label>
+    <input type="number" id="fyRoundAdj" step="1" value="0" style="width:90px;padding:6px;border-radius:5px;border:1px solid #b9c5d1;">
+    <label class="small">or enter NGIPF-portal interest for the year (₹):</label>
+    <input type="number" id="fyPortalInt" step="1" placeholder="auto-calculates adjustment" style="width:170px;padding:6px;border-radius:5px;border:1px solid #b9c5d1;">
+    <span class="small" id="fyAdjNote">Added to the year's total interest (credited 31 March) so the closing balance matches the portal.</span>
+  </div>
   <table class="led" id="ledgerTable">
     <thead>
       <tr><th>Month</th><th>Months for Which Deposited</th><th>Deposit within 15th (₹)</th><th>Deposit after 15th (₹)</th><th>Withdrawal (₹)</th><th>Challan No</th><th>Date</th><th>Cheque No &amp; Date (withdrawal)</th><th>Monthly Interest (₹)</th><th>Principal Closing (₹)</th><th>Remarks</th></tr>
@@ -810,7 +845,7 @@ function saveStore(){
 function blankRecord(){
   return {
     id: 'rec_' + Date.now(),
-    schoolName:'', schoolAddress:'', schoolMailId:'', hoiMobile:'',
+    schoolName:'', schoolAddress:'', schoolPO:'', schoolPS:'', schoolSubDiv:'', schoolDist:'', schoolMailId:'', hoiMobile:'',
     diseCode:'', schoolNameBn:'', schoolEstd:'', schoolIndexNo:'', schoolHsCode:'', schoolVtcCode:'', schoolLandline:'', padPrintOn:false,
     aiOfficeAddress:'', aiOfficeCode:'9999', hoiStatus:'TEACHER-IN-CHARGE', adminStatus:'President [M.C.]', presidentName:'',
     staffName:'', staffSex:'', designation:'', employeeCode:'', pfAccNo:'', prevSchool:'',
@@ -1412,12 +1447,28 @@ function loadYearIntoInputs(){
   if(!y){ renderLedgerTable(); return; }
   document.getElementById('fyOpening').value = y.opening;
   document.getElementById('fyRate').value = y.rate;
+  document.getElementById('fyRoundAdj').value = y.roundAdj||0;
+  document.getElementById('fyPortalInt').value = '';
   renderLedgerTable();
 }
 
 document.getElementById('fyOpening').addEventListener('change', ()=>{
   const rec = currentRecord(); const fy = document.getElementById('fySelect').value;
   if(rec && rec.ledger[fy]){ rec.ledger[fy].opening = parseFloat(document.getElementById('fyOpening').value)||0; saveStore(); renderLedgerTable(); }
+});
+document.getElementById('fyRoundAdj').addEventListener('change', ()=>{
+  const rec = currentRecord(); const fy = document.getElementById('fySelect').value;
+  if(rec && rec.ledger[fy]){ rec.ledger[fy].roundAdj = Math.round(parseFloat(document.getElementById('fyRoundAdj').value)||0); saveStore(); renderLedgerTable(); }
+});
+document.getElementById('fyPortalInt').addEventListener('change', ()=>{
+  const rec = currentRecord(); const fy = document.getElementById('fySelect').value;
+  const v = document.getElementById('fyPortalInt').value;
+  if(rec && rec.ledger[fy] && v!==''){
+    const y = rec.ledger[fy]; const keep = y.roundAdj; y.roundAdj = 0;
+    const base = computeYearTotals(y, fy, rec.dor).monthlySum;
+    y.roundAdj = Math.round(parseFloat(v)) - base;
+    saveStore(); renderLedgerTable();
+  }
 });
 document.getElementById('fyRate').addEventListener('change', ()=>{
   const rec = currentRecord(); const fy = document.getElementById('fySelect').value;
@@ -1486,10 +1537,12 @@ function computeYearTotals(y, fy, dorIso){
     totalWithin += within; totalAfter += after; totalWd += wd; totalInterest += interest;
     opening = closing;
   });
-  const roundedInterest = Math.round(totalInterest);
+  const monthlySum = Math.round(totalInterest);
+  const roundAdj = Math.round(parseFloat(y.roundAdj)||0);   // round-off adjustment so the year's interest matches the NGIPF portal
+  const roundedInterest = monthlySum + roundAdj;
   const totalDeposit = totalWithin + totalAfter;
   const closingWithInterest = y.opening + totalDeposit - totalWd + roundedInterest;
-  return {rows, totalWithin, totalAfter, totalWd, totalDeposit, totalInterest: roundedInterest, closingWithInterest};
+  return {rows, totalWithin, totalAfter, totalWd, totalDeposit, monthlySum, roundAdj, totalInterest: roundedInterest, closingWithInterest};
 }
 
 function renderLedgerTable(){
@@ -1535,6 +1588,7 @@ function renderLedgerTable(){
   document.getElementById('tDepAfter').textContent = fmtNum(calc.totalAfter);
   document.getElementById('tWithdrawal').textContent = fmtNum(calc.totalWd);
   document.getElementById('tInterest').textContent = fmtNum(calc.totalInterest);
+  document.getElementById('fyAdjNote').textContent = 'Monthly interest total ₹' + fmtNum(calc.monthlySum) + (calc.roundAdj? (' ' + (calc.roundAdj>0?'+':'−') + ' adjustment ₹' + fmtNum(Math.abs(calc.roundAdj))) : '') + ' = interest credited ₹' + fmtNum(calc.totalInterest) + '.';
   document.getElementById('tClosing').textContent = fmtNum(calc.rows.length? calc.rows[calc.rows.length-1].closing : y.opening);
 
   document.getElementById('sOpening').textContent = fmtNum(y.opening);
@@ -2055,28 +2109,44 @@ function docDeclaration(rec){
   return doc.replace('</div></div>', `${sigRow(rec, esc(rec.hoiStatus), esc(rec.adminStatus))}</div></div>`);
 }
 
+function fmtDateBlank(iso){ return iso ? fmtDate(iso) : ''; }   // ledger: leave the date empty when not entered
+function dotted(v, w){ const t = esc(v||'').trim(); return t ? `<span class="lg-fill">${t}</span>` : `<span class="lg-fill lg-empty" style="min-width:${w||40}mm;">&nbsp;</span>`; }
 function docLedger(rec){
-  const title = `<div class="doc-title">Particulars of Statement of P.F.<br>(A/C No. ${B(esc(rec.pfAccNo))}) of ${B(esc(rec.staffName))} ; ${B(esc(rec.designation))} ; ${esc(rec.schoolName)}</div>`;
-  let body = '';
-  fyList(rec).forEach(fy=>{
+  const years = fyList(rec);
+  if(!years.length) return pageWrapNoLetterhead(rec, '<div class="doc-title">Particulars of Statement of P.F.</div>', '<p>No ledger years have been entered yet. Add a Financial Year in the GPF Ledger &amp; Interest tab.</p>');
+  return years.map(fy=>{
     const y = rec.ledger[fy];
     const calc = computeYearTotals(y, fy, rec.dor);
-    body += `<p style="font-weight:700;margin-top:14px;">Financial Year ${fy} &nbsp;&nbsp; (Rate of Interest: ${y.rate}% p.a.)</p>
-    <table class="formtbl" style="font-size:9.6px;">
-      <tr><th>Month</th><th>Opening Balance</th><th>Months for Which Deposited</th><th>Challan No</th><th>Date</th><th>Deposited within 15th</th><th>Deposited after 15th</th><th>Withdrawal</th><th>Cheque No &amp; Date</th><th>Monthly Interest Allowed</th><th>Closing Balance</th><th>Remarks</th></tr>
-      ${MONTH_SEQ.map((mLabel,i)=>{const r=calc.rows[i]; const m=y.months[i]; return `<tr><td>${mLabel}</td><td>${fmtNum(r.opening)}</td><td>${esc(m.monthsFor)||mLabel}</td><td>${esc(m.challan)}</td><td>${fmtDate(m.date)}</td><td>${fmtNum(r.within)}</td><td>${fmtNum(r.after)}</td><td>${fmtNum(r.wd)}</td><td>${esc(m.chequeNo)}</td><td>${fmtNum(r.interest)}</td><td>${fmtNum(r.closing)}</td><td>${esc(m.remarks)}</td></tr>`;}).join('')}
-    </table>
-    <p class="small" style="margin-top:6px;">
-      1. Opening Balance for the year: ₹${fmtNum(y.opening)} &nbsp;&nbsp;
-      2. Total Deposit (incl. recovery of loans): ₹${fmtNum(calc.totalDeposit)}<br>
-      3. Interest allowed during the year: ₹${fmtNum(calc.totalInterest)} &nbsp;&nbsp;
-      4. Total: ₹${fmtNum(y.opening+calc.totalDeposit+calc.totalInterest)}<br>
-      5. Withdrawals during the year: ₹${fmtNum(calc.totalWd)} &nbsp;&nbsp;
-      6. Closing Balance on 31st March of the year: ₹${fmtNum(calc.closingWithInterest)}
-    </p>`;
-  });
-  if(!body) body = '<p>No ledger years have been entered yet. Add a Financial Year in the GPF Ledger &amp; Interest tab.</p>';
-  return pageWrapNoLetterhead(rec, title, body);
+    const rowsHtml = MONTH_SEQ.map((mLabel,i)=>{
+      const r=calc.rows[i], m=y.months[i];
+      const n=v=>fmtNum(v);
+      return `<tr><td class="l">${mLabel}</td><td class="r">${n(r.opening)}</td><td>${esc(m.monthsFor)||mLabel}</td><td>${esc(m.challan)}</td><td>${fmtDateBlank(m.date)}</td><td class="r">${n(r.within)}</td><td class="r">${n(r.after)}</td><td class="r">${n(r.wd)}</td><td>${esc(m.chequeNo)}</td><td class="r">${n(r.interest)}</td><td class="r">${n(r.closing)}</td><td>${esc(m.remarks)}</td></tr>`;
+    }).join('');
+    const adjRow = calc.roundAdj ? `<tr class="lg-adj"><td class="l" colspan="9">Round-off adjustment of interest (to match NGIPF portal)</td><td class="r">${calc.roundAdj>0?'+':'−'}${fmtNum(Math.abs(calc.roundAdj))}</td><td colspan="2"></td></tr>` : '';
+    return `<div class="docpage land lg-page">
+      <div class="lg-head">
+        <div class="lg-line">NAME OF THE SCHOOL: ${dotted(rec.schoolName,110)}</div>
+        <div class="lg-line lg-4"><span>P.O. ${dotted(rec.schoolPO,34)}</span><span>P.S. ${dotted(rec.schoolPS,34)}</span><span>SUB. DIV. ${dotted(rec.schoolSubDiv,34)}</span><span>DIST. ${dotted(rec.schoolDist,34)}</span></div>
+        <div class="lg-title">PARTICULARS IN CONNECTION WITH THE PRAYER<br>FOR FINAL PAYMENT FROM THE PROVIDENT FUND</div>
+        <div class="lg-line lg-acc"><span>Account No. <b>${esc(rec.pfAccNo)}</b> &nbsp;[iOSMS ID: <b>${esc(rec.employeeCode)}</b>]</span><span>Name: <b>${esc(rec.staffName)}</b>${rec.designation?' ; '+esc(rec.designation):''}</span></div>
+      </div>
+      <div class="lg-fy"><b>Financial Year ${esc(fy)}</b><span>(Rate of Interest: ${esc(y.rate)}% p.a.)</span></div>
+      <table class="lg-tbl">
+        <colgroup><col style="width:8%"><col style="width:9%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:9%"><col style="width:8%"><col style="width:9%"><col style="width:11%"></colgroup>
+        <thead><tr><th>Month</th><th>Opening Balance</th><th>Months for Which Deposited</th><th>Challan No</th><th>Date</th><th>Deposited within 15th</th><th>Deposited after 15th</th><th>Withdrawal</th><th>Cheque No &amp; Date</th><th>Monthly Interest Allowed</th><th>Closing Balance</th><th>Remarks</th></tr></thead>
+        <tbody>${rowsHtml}${adjRow}</tbody>
+        <tfoot><tr><td class="l" colspan="5">Total for the year</td><td class="r">${fmtNum(calc.totalWithin)}</td><td class="r">${fmtNum(calc.totalAfter)}</td><td class="r">${fmtNum(calc.totalWd)}</td><td></td><td class="r">${fmtNum(calc.totalInterest)}</td><td></td><td></td></tr></tfoot>
+      </table>
+      <table class="lg-sum"><tr>
+        <td>1. Opening Balance<b>₹ ${fmtNum(y.opening)}</b></td>
+        <td>2. Total Deposit<b>₹ ${fmtNum(calc.totalDeposit)}</b></td>
+        <td>3. Interest Allowed<b>₹ ${fmtNum(calc.totalInterest)}</b></td>
+        <td>4. Total (1+2+3)<b>₹ ${fmtNum(y.opening+calc.totalDeposit+calc.totalInterest)}</b></td>
+        <td>5. Withdrawals<b>₹ ${fmtNum(calc.totalWd)}</b></td>
+        <td>6. Closing Balance on 31st March ${fyStartYear(fy)+1}<b>₹ ${fmtNum(calc.closingWithInterest)}</b></td>
+      </tr></table>
+    </div>`;
+  }).join('');
 }
 
 /* ============================================================
