@@ -2596,7 +2596,33 @@ document.getElementById('padGapLive').addEventListener('input', e=>{
   const f = document.getElementById('f_padTopGap'); if(f) f.value = v;
   saveStore();
 });
-function closePreview(){ document.getElementById('previewWrap').classList.remove('show'); }
+/* ---- Unsaved-edit guard for the preview (edits made on the page are NOT stored; they last only until the preview closes) ---- */
+let previewDirty = false;
+(function(){
+  const pw = document.getElementById('previewWrap'), pa = document.getElementById('printArea');
+  pa.addEventListener('input', ()=>{ previewDirty = true; });
+  new MutationObserver(()=>{ if(pw.classList.contains('show')) previewDirty = false; }).observe(pw, {attributes:true, attributeFilter:['class']});
+  window.addEventListener('beforeunload', (e)=>{ if(previewDirty && pw.classList.contains('show')){ e.preventDefault(); e.returnValue=''; } });
+})();
+function forceClosePreview(){ previewDirty=false; document.getElementById('previewWrap').classList.remove('show'); const m=document.getElementById('closeGuard'); if(m) m.remove(); }
+function closePreview(){
+  if(!previewDirty){ forceClosePreview(); return; }
+  if(document.getElementById('closeGuard')) return;
+  const d=document.createElement('div'); d.id='closeGuard';
+  d.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(10,20,30,.6);display:flex;align-items:center;justify-content:center;';
+  d.innerHTML=`<div style="background:#fff;border-radius:10px;padding:18px 20px;max-width:420px;box-shadow:0 8px 30px rgba(0,0,0,.4);font-family:inherit;">
+    <div style="font-weight:700;font-size:15px;margin-bottom:6px;">⚠ You have edited this page</div>
+    <div style="font-size:13px;line-height:1.5;margin-bottom:14px;">Edits made here are <b>not saved</b> to the record — they will be lost when the preview closes. Print / Save as PDF first if you need them.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+      <button id="cgKeep" style="padding:7px 12px;border:1px solid #0b2338;background:#0b2338;color:#fff;border-radius:6px;cursor:pointer;">Keep editing</button>
+      <button id="cgPrint" style="padding:7px 12px;border:1px solid #0b2338;background:#fff;color:#0b2338;border-radius:6px;cursor:pointer;">🖨 Print first</button>
+      <button id="cgDiscard" style="padding:7px 12px;border:none;background:#7a231d;color:#fff;border-radius:6px;cursor:pointer;">Discard &amp; close</button>
+    </div></div>`;
+  document.body.appendChild(d);
+  document.getElementById('cgKeep').onclick=()=>d.remove();
+  document.getElementById('cgPrint').onclick=()=>{ d.remove(); window.print(); };
+  document.getElementById('cgDiscard').onclick=forceClosePreview;
+}
 
 document.getElementById('btnPrintAll').addEventListener('click', ()=>{
   const rec = currentRecord();
