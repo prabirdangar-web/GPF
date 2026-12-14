@@ -154,6 +154,7 @@ footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;co
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
   const firebaseConfig = {
@@ -231,6 +232,19 @@ footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;co
 
 <!-- ================= EMPLOYEE TAB ================= -->
 <section class="panel active" id="panel-employee">
+
+  <fieldset style="border-color:#1a3a6b;background:#f4f8ff;">
+    <legend>Fetch Pensioner from Pension Database (Firebase)</legend>
+    <div class="grid">
+      <div class="field"><label>Employee Code (iOSMS ID)</label>
+        <input id="pensionFetchCode" placeholder="Enter Employee Code, then press Fetch" autocomplete="off"></div>
+      <div class="field" style="align-self:end;">
+        <button type="button" id="btnFetchPension" class="admin-only" style="padding:8px 14px;border-radius:6px;border:1px solid var(--navy);background:var(--navy);color:#fff;cursor:pointer;font-size:12.5px;font-weight:600;">⬇ Fetch from Pension DB</button>
+        <span id="pensionFetchLoginNote" style="font-size:11px;color:#b45309;">Login as admin to fetch &amp; save.</span>
+      </div>
+      <div class="field wide"><div class="hint" id="pensionFetchMsg">Fetches school, staff, service, pay, spouse &amp; children details saved in the Pension app for this Employee Code. Existing GPF ledger / bank / nomination entries are not touched. NGIPF A/C No., Aadhaar, bank details and nominee addresses are not in the Pension data — fill them here.</div></div>
+    </div>
+  </fieldset>
 
   <fieldset>
     <legend>Claim Type</legend>
@@ -1002,6 +1016,107 @@ document.querySelectorAll('nav.tabs button').forEach(btn=>{
 /* ============================================================
    RECORD CRUD
    ============================================================ */
+/* ============================================================
+   FETCH PENSIONER FROM PENSION APP (Firebase Realtime Database)
+   pension_portal/pensioners:index  -> JSON list of ids
+   pension_portal/pensioner:<id>    -> JSON of the pensioner record
+   ============================================================ */
+const PENSION_ROOT = 'pension_portal';
+let pensionDbInst = null;
+function pensionDb(){ if(!pensionDbInst) pensionDbInst = firebase.database(); return pensionDbInst; }
+async function pensionGet(k){
+  const snap = await pensionDb().ref(PENSION_ROOT + '/' + k).once('value');
+  if(!snap.exists()) return null;
+  let v = snap.val();
+  if(typeof v === 'string'){ try{ v = JSON.parse(v); }catch(e){} }
+  return v;
+}
+async function findPensionerByCode(code){
+  const want = String(code||'').trim().toLowerCase();
+  const ids = await pensionGet('pensioners:index');
+  if(!Array.isArray(ids) || !ids.length) return {error:'No pensioner records found in the Pension database.'};
+  const recs = await Promise.all(ids.map(id => pensionGet('pensioner:' + id).catch(()=>null)));
+  const hits = recs.filter(r => r && String(r.employeeCode||'').trim().toLowerCase() === want);
+  if(!hits.length) return {error:'No pensioner with Employee Code "' + code + '" found in the Pension database (' + recs.filter(Boolean).length + ' records checked).'};
+  return {rec: hits[0], count: hits.length};
+}
+function pensionToGpf(p){
+  const out = {};
+  const put = (k, v) => { if(v !== undefined && v !== null && String(v).trim() !== '') out[k] = (typeof v === 'string') ? v.trim() : v; };
+  // School / office
+  put('schoolName', p.schoolName); put('schoolAddress', p.schoolAddress); put('schoolMailId', p.schoolMail);
+  put('hoiMobile', p.hoiMobile); put('treasury', p.treasury);
+  put('hoiStatus', p.hoiStatus); put('adminStatus', p.adminStatus); put('presidentName', p.adminName);
+  // Staff
+  put('staffName', p.staffName); put('staffSex', String(p.gender||'').toUpperCase()); put('designation', p.designation);
+  put('employeeCode', p.employeeCode); put('employeeMob', p.employeeMobile); put('qualification', p.qualification);
+  put('prevSchool', p.prevSchool2 || p.prevSchool1);
+  put('dob', p.dob); put('dofj', p.dojFirst); put('dojSchool', p.dojThisSchool);
+  put('employeeAddress', p.selfSpouseAddress);
+  // Pay at retirement
+  put('lastBasicPay', p.lastBasicPay); put('lastGradePay', p.lastGradePay); put('lastIncrementDate', p.lastIncrementDate);
+  put('daPct', p.daPercent);
+  if(String(p.hraMode||'').toUpperCase().indexOf('PERCENT') === 0) put('hraPct', p.hraPercentValue);
+  if(String(p.commutationOpted||'').toUpperCase() === 'YES') put('commutationPct', p.commutationPercent);
+  put('ppoNo', p.ppoNo); put('ppoMemoNo', p.ppoMemo);
+  // Family
+  put('spouseName', p.spouseName); put('spouseRel', String(p.spouseRelation||'').toUpperCase());
+  const ss = String(p.spouseStatus||'').toUpperCase().trim();
+  put('spouseStatus', ss === 'UN MARRIED' ? 'UNMARRIED' : (ss === 'IN SERVICE' ? 'IN-SERVICE' : ss));
+  put('spouseDob', p.spouseDob); put('spouseAddress', p.selfSpouseAddress);
+  put('child1Name', p.child1Name); put('child1Rel', String(p.child1Relation||'').toUpperCase()); put('child1Dob', p.child1Dob);
+  put('child2Name', p.child2Name); put('child2Rel', String(p.child2Relation||'').toUpperCase()); put('child2Dob', p.child2Dob);
+  return out;
+}
+function ensureSelectOptions(rec){
+  ['designation','hoiStatus','adminStatus'].forEach(k=>{
+    const sel = document.querySelector('select[data-f="'+k+'"]');
+    if(sel && rec[k] && ![...sel.options].some(o=>o.value===rec[k] || o.text===rec[k])){
+      const o = document.createElement('option'); o.value = o.textContent = rec[k]; sel.appendChild(o);
+    }
+  });
+}
+function setPensionMsg(t, color){ const el = document.getElementById('pensionFetchMsg'); if(el){ el.textContent = t; el.style.color = color || ''; } }
+async function fetchFromPension(){
+  if(!isAdmin){ alert('Please log in as admin to fetch and save a record.'); return; }
+  const code = document.getElementById('pensionFetchCode').value.trim();
+  if(!code){ setPensionMsg('Enter the Employee Code first.', '#b91c1c'); return; }
+  const btn = document.getElementById('btnFetchPension'); btn.disabled = true;
+  setPensionMsg('Searching the Pension database…', '#1e3a8a');
+  try{
+    const res = await findPensionerByCode(code);
+    if(res.error){ setPensionMsg(res.error, '#b91c1c'); return; }
+    const data = pensionToGpf(res.rec);
+    // Existing GPF record for the same Employee Code -> update; else reuse an empty current record; else new
+    readForm();
+    let rec = records.find(r => String(r.employeeCode||'').trim().toLowerCase() === code.toLowerCase());
+    if(rec){
+      if(!confirm('A GPF record for Employee Code ' + code + ' already exists (' + (rec.staffName||'') + ').\nUpdate it with the Pension data? Ledger, bank, nomination and claim entries are kept.')){ setPensionMsg('Cancelled.', ''); return; }
+    } else {
+      const cur = currentRecord();
+      rec = (cur && !cur.staffName && !cur.employeeCode) ? cur : Object.assign(blankRecord(), {});
+      if(!records.includes(rec)) records.push(rec);
+    }
+    Object.keys(data).forEach(k => { rec[k] = data[k]; });
+    if(rec.dob && (!rec.causeOfClaim || rec.causeOfClaim === 'SUPERANNUATION RETIREMENT')) rec.dor = calcDOR(rec.dob);
+    if(rec.dofj && rec.dor) rec.totalService = calcServiceStr(rec.dofj, rec.dor);
+    currentId = rec.id;
+    saveStore(); refreshRecordSelect(); ensureSelectOptions(rec); fillForm();
+    const miss = [];
+    if(!rec.pfAccNo) miss.push('NGIPF A/C No.');
+    if(!rec.employeeAadhar) miss.push('Aadhaar');
+    if(!rec.bankAcNo) miss.push('bank details');
+    if(!rec.nom1Address) miss.push('nominee (use "Fetch Nominee" on tab 2)');
+    setPensionMsg('✔ Fetched ' + (rec.staffName||'') + ' (' + (rec.designation||'') + ') from the Pension database' + (res.count>1 ? ' — note: ' + res.count + ' pensioners share this code, first one used' : '') + '. Still to fill: ' + (miss.join(', ') || 'nothing') + '.', '#065f46');
+  }catch(e){
+    console.error('Pension fetch failed:', e);
+    setPensionMsg('Could not read the Pension database: ' + (e.code || e.message || e), '#b91c1c');
+  }finally{ btn.disabled = false; }
+}
+document.getElementById('btnFetchPension').addEventListener('click', fetchFromPension);
+document.getElementById('pensionFetchCode').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); fetchFromPension(); } });
+auth.onAuthStateChanged((u)=>{ const n=document.getElementById('pensionFetchLoginNote'); if(n) n.style.display = u ? 'none' : ''; });
+
 document.getElementById('btnNew').addEventListener('click', ()=>{
   if(!isAdmin){ alert('Please log in as admin to add a new record.'); return; }
   const rec = blankRecord();
