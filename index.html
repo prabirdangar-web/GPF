@@ -663,7 +663,7 @@ footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;co
 
 <div id="previewWrap">
   <div id="previewBar">
-    <div id="wstrip"><button type="button" id="wToggle" class="wb txt" title="Show / hide the typing toolbar">🛠 Typing tools ▲ Hide</button><span style="flex:1"></span><button class="wb pri" onclick="window.print()">🖨 Print</button><button class="wb pri" onclick="closePreview()">✕ Close</button></div>
+    <div id="wstrip"><button type="button" id="wToggle" class="wb txt" title="Show / hide the typing toolbar">🛠 Typing tools ▲ Hide</button><span style="flex:1"></span><span id="wSaveState" style="font-size:11px;color:#0b2338"></span><button class="wb pri" onclick="savePageEdits()">💾 Save edits</button><button class="wb pri" onclick="downloadWord()">📄 MS Word</button><button class="wb pri" onclick="window.print()">🖨 Print</button><button class="wb pri" onclick="closePreview()">✕ Close</button></div>
     <div id="wtool">
       <div class="wrow">
         <div class="wgrp">
@@ -757,13 +757,14 @@ footer.note{max-width:1200px;margin:0 auto 40px;padding:0 16px;font-size:11px;co
           <button class="wb txt" data-w="spAuto" title="Back to the normal space for this sheet">Auto</button>
         </div>
         <div class="wgrp">
+          <button class="wb pri" onclick="savePageEdits()">💾 Save edits</button><button class="wb pri" onclick="downloadWord()">📄 MS Word</button>
           <button class="wb txt" id="wReset" title="Discard edits and regenerate from the record">↺ Reset to auto text</button>
           <button class="wb pri" onclick="window.print()">🖨 Print</button>
           <button class="wb pri" onclick="closePreview()">✕ Close</button>
           <span id="wMsg"></span>
         </div>
       </div>
-      <div class="wnote" style="padding:2px 6px;">✎ Click on the page to edit. Edits last until you close the preview.</div>
+      <div class="wnote" style="padding:2px 6px;">✎ Click on the page to edit. Press “Save edits” (Ctrl+S) to keep your changes.</div>
     </div>
   </div>
   <div id="printArea" contenteditable="true" spellcheck="false"></div>
@@ -2599,10 +2600,7 @@ function previewSingle(d){
   const rec = currentRecord();
   if(!rec){ alert('Select or create a record first.'); return; }
   readForm();
-  document.getElementById('printArea').innerHTML = d.fn(rec);
-  applyPadGap(rec); applyPad(rec);
-  window.__regen = ()=>previewSingle(d);
-  document.getElementById('previewWrap').classList.add('show');
+  openDocs([d]);
 }
 document.getElementById('padGapLive').addEventListener('input', e=>{
   const rec = currentRecord(); if(!rec) return;
@@ -2613,25 +2611,242 @@ document.getElementById('padGapLive').addEventListener('input', e=>{
   const f = document.getElementById('f_padTopGap'); if(f) f.value = v;
   saveStore();
 });
-/* ---- Unsaved-edit guard for the preview (edits made on the page are NOT stored; they last only until the preview closes) ---- */
-let previewDirty = false;
-(function(){
-  const pw = document.getElementById('previewWrap'), pa = document.getElementById('printArea');
-  pa.addEventListener('input', ()=>{ previewDirty = true; });
-  new MutationObserver(()=>{ if(pw.classList.contains('show')) previewDirty = false; }).observe(pw, {attributes:true, attributeFilter:['class']});
-  window.addEventListener('beforeunload', (e)=>{ if(previewDirty && pw.classList.contains('show')){ e.preventDefault(); e.returnValue=''; } });
-})();
-function forceClosePreview(){ previewDirty=false; document.getElementById('previewWrap').classList.remove('show'); const m=document.getElementById('closeGuard'); if(m) m.remove(); }
+/* ============================================================
+   SAVED PAGE EDITS (per record, per document) + MS WORD DOWNLOAD
+   ============================================================ */
+const EDIT_KEY = 'gpf_page_edits_v1_';
+let pv = null;   // {recId, docs, base:{id:html}, saved:{id:{h,t}}}
+
+function localEdits(id){ try{ return JSON.parse(localStorage.getItem(EDIT_KEY+id)) || {}; }catch(e){ return {}; } }
+function editRef(id){ return db.collection('tfhs').doc('gpfEdits_'+id); }
+async function loadEdits(id){
+  const out = localEdits(id);
+  try{
+    const snap = await Promise.race([editRef(id).get(), new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),3000))]);
+    const cloud = (snap.exists && snap.data().docs) || {};
+    Object.keys(cloud).forEach(k=>{ if(!out[k] || cloud[k].t > out[k].t) out[k] = cloud[k]; });
+  }catch(e){ console.warn('Saved edits: using this browser copy.', e.message || e); }
+  return out;
+}
+async function storeEdits(id, changes){
+  let localOk = true;
+  try{ localStorage.setItem(EDIT_KEY+id, JSON.stringify(Object.assign(localEdits(id), changes))); }catch(e){ localOk = false; }
+  if(!isAdmin) return {localOk, online:false, why:'not logged in as admin'};
+  try{
+    await Promise.race([editRef(id).set({docs:changes}, {merge:true}), new Promise((_,no)=>setTimeout(()=>no(new Error('no connection yet')),8000))]);
+    return {localOk, online:true};
+  }catch(e){ return {localOk, online:false, why:e.code || e.message}; }
+}
+function pvMsg(t){ const m = document.getElementById('wMsg'); if(m) m.textContent = t; const s = document.getElementById('wSaveState'); if(s) s.textContent = t; }
+
+/* HTML of each document now on screen */
+function pageParts(){
+  const parts = {}; let last = pv.docs[0].id;
+  document.getElementById('printArea').childNodes.forEach(n=>{
+    if(n.nodeType === 1 && n.getAttribute('data-doc')) last = n.getAttribute('data-doc');
+    const h = n.nodeType === 1 ? n.outerHTML : (n.textContent.trim() ? '<p>'+escapeHtml(n.textContent)+'</p>' : '');
+    parts[last] = (parts[last] || '') + h;
+  });
+  return parts;
+}
+function isDirty(){ if(!pv) return false; const now = pageParts(); return pv.docs.some(d=>(now[d.id]||'') !== (pv.base[d.id]||'')); }
+
+async function openDocs(docs){
+  const rec = currentRecord();
+  const saved = await loadEdits(rec.id);
+  const area = document.getElementById('printArea');
+  area.innerHTML = '';
+  let used = 0;
+  docs.forEach(d=>{
+    const box = document.createElement('div');
+    const s = saved[d.id];
+    if(s && s.h){ box.innerHTML = s.h; used++; } else box.innerHTML = d.fn(rec);
+    [...box.children].forEach(c=>c.setAttribute('data-doc', d.id));
+    while(box.firstChild) area.appendChild(box.firstChild);
+  });
+  applyPadGap(rec); applyPad(rec);
+  pv = {recId:rec.id, docs, base:{}, saved};
+  pv.base = pageParts();
+  window.__regen = ()=>openDocs(docs);
+  document.getElementById('previewWrap').classList.add('show');
+  pvMsg(used ? '📌 Showing your SAVED edited text. After changing the record data, press “Reset to auto text”.' : '');
+}
+
+async function savePageEdits(){
+  if(!pv) return;
+  const now = pageParts(), changes = {}, t = Date.now();
+  pv.docs.forEach(d=>{ if((now[d.id]||'') !== (pv.base[d.id]||'')) changes[d.id] = {h:now[d.id]||'', t}; });
+  if(!Object.keys(changes).length){ pvMsg('No new changes to save.'); return; }
+  pvMsg('Saving…');
+  const view = pv, res = await storeEdits(view.recId, changes);
+  if(!res.localOk && !res.online){ pvMsg('⚠ NOT saved (' + res.why + '; browser storage full). Download MS Word to keep your changes.'); return; }
+  Object.keys(changes).forEach(k=>{ view.base[k] = changes[k].h; view.saved[k] = changes[k]; });
+  pvMsg(res.online ? '✅ Edits saved online and in this browser.' : '✔ Edits saved in this browser only (' + res.why + ').');
+}
+
+async function resetPageEdits(){
+  if(!pv) return;
+  const changes = {}, t = Date.now();
+  pv.docs.forEach(d=>{ if(pv.saved[d.id] && pv.saved[d.id].h) changes[d.id] = {h:null, t}; });
+  if(Object.keys(changes).length) await storeEdits(pv.recId, changes);
+  openDocs(pv.docs);
+}
+
+/* ---------- MS Word (.doc) ---------- */
+const PT = 0.75;   // CSS px -> pt
+function wordPage(page){
+  const land = page.classList.contains('land');
+  const pcs = getComputedStyle(page);
+  const inner = page.getBoundingClientRect().width - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight);
+  const avail = land ? 785 : 539;
+  const k = Math.min(1, avail / (inner * PT));
+  const px = v => (parseFloat(v) * PT * k).toFixed(1) + 'pt';
+
+  function convert(el){
+    const cs = getComputedStyle(el);
+    if(cs.display === 'none' || cs.visibility === 'hidden') return null;
+    let tag = el.tagName.toLowerCase();
+    const out = document.createElement(tag);
+    ['colspan','rowspan','src','align'].forEach(a=>{ if(el.hasAttribute(a)) out.setAttribute(a, el.getAttribute(a)); });
+    const st = out.style;
+    st.fontFamily = cs.fontFamily; st.fontSize = px(cs.fontSize); st.fontWeight = cs.fontWeight; st.fontStyle = cs.fontStyle;
+    st.color = cs.color; st.textTransform = cs.textTransform;
+    if(cs.letterSpacing !== 'normal') st.letterSpacing = px(cs.letterSpacing);
+    if(cs.textDecorationLine !== 'none') st.textDecoration = cs.textDecorationLine;
+    if(cs.backgroundColor !== 'rgba(0, 0, 0, 0)') st.backgroundColor = cs.backgroundColor;
+    ['Top','Right','Bottom','Left'].forEach(s=>{
+      if(cs['border'+s+'Style'] !== 'none' && parseFloat(cs['border'+s+'Width']) > 0)
+        st['border'+s] = Math.max(.5, parseFloat(cs['border'+s+'Width'])*PT).toFixed(1)+'pt '+cs['border'+s+'Style']+' '+cs['border'+s+'Color'];
+    });
+    if(tag === 'img'){
+      const r = el.getBoundingClientRect();
+      out.setAttribute('width', Math.round(r.width*k)); out.setAttribute('height', Math.round(r.height*k));
+      return out;
+    }
+    const inline = cs.display.indexOf('inline') === 0;
+    if(!inline){
+      st.textAlign = cs.textAlign;
+      st.marginTop = px(cs.marginTop); st.marginBottom = px(cs.marginBottom); st.marginLeft = px(cs.marginLeft); st.marginRight = '0';
+      if(parseFloat(cs.textIndent)) st.textIndent = px(cs.textIndent);
+      if(cs.lineHeight !== 'normal') st.lineHeight = (parseFloat(cs.lineHeight)/parseFloat(cs.fontSize)).toFixed(2);
+    }
+    if(tag === 'td' || tag === 'th'){
+      st.padding = px(cs.paddingTop)+' '+px(cs.paddingRight)+' '+px(cs.paddingBottom)+' '+px(cs.paddingLeft);
+      st.verticalAlign = cs.verticalAlign; st.width = px(el.getBoundingClientRect().width);
+    }
+    if(tag === 'table'){
+      st.borderCollapse = 'collapse'; st.width = px(el.getBoundingClientRect().width);
+    }
+    /* Word ignores flex and grid: side-by-side items become a borderless table */
+    const kids = [...el.children].filter(c=>getComputedStyle(c).display !== 'none');
+    const sideBySide = /flex|grid/.test(cs.display) && kids.length > 1 && kids[1].getBoundingClientRect().left > kids[0].getBoundingClientRect().left + 2
+      && !/^(table|tr|tbody|ul|ol)$/.test(tag);
+    if(sideBySide){
+      const t = document.createElement('table'); t.style.cssText = st.cssText; t.style.borderCollapse = 'collapse';
+      t.style.width = px(el.getBoundingClientRect().width);
+      let tr = null, prevLeft = Infinity;
+      kids.forEach((c,i)=>{
+        const r = c.getBoundingClientRect();
+        if(r.left <= prevLeft) tr = t.insertRow();
+        prevLeft = r.left;
+        const td = tr.insertCell(); td.vAlign = cs.alignItems === 'flex-end' ? 'bottom' : 'top';
+        const nx = kids[i+1] && kids[i+1].getBoundingClientRect();
+        const w = (nx && nx.left > r.left) ? nx.left - r.left : el.getBoundingClientRect().right - r.left;
+        td.style.width = px(w); td.style.padding = '0';
+        if(cs.justifyContent === 'space-between' && i === kids.length-1) td.align = 'right';
+        const x = convert(c); if(x) td.appendChild(x);
+      });
+      return t;
+    }
+    el.childNodes.forEach(n=>{
+      if(n.nodeType === 3){
+        /* keep typed line breaks, and do not stretch those lines when justified */
+        if(cs.whiteSpace.indexOf('pre') === 0 && n.textContent.indexOf('\n') > -1){
+          if(!inline && st.textAlign === 'justify') st.textAlign = 'left';
+          n.textContent.split('\n').forEach((t,i)=>{ if(i) out.appendChild(document.createElement('br')); out.appendChild(document.createTextNode(t)); });
+        } else out.appendChild(document.createTextNode(n.textContent));
+      }
+      else if(n.nodeType === 1){ const x = convert(n); if(x) out.appendChild(x); }
+    });
+    /* Word stretches justified lines that end in a line break */
+    if(!inline && out.style.textAlign === 'justify' && out.querySelector('br')) out.style.textAlign = 'left';
+    if(!inline && !out.firstChild && tag === 'div' && el.getBoundingClientRect().height > 4) out.innerHTML = '&nbsp;';
+    return out;
+  }
+
+  const box = document.createElement('div');
+  /* blank space kept at the top for the school's letter pad / "Space above" */
+  let gap = 0;
+  if(page.style.paddingTop) gap = parseFloat(pcs.paddingTop)*PT;
+  else if(page.classList.contains('lp') && !page.classList.contains('pad-page'))
+    gap = (parseFloat(getComputedStyle(page).getPropertyValue('--pad-gap')) || 0) * 28.35;
+  if(gap > 36){ const g = document.createElement('p'); g.style.cssText = 'margin:0;height:'+(gap-36)+'pt;line-height:'+(gap-36)+'pt'; g.innerHTML = '&nbsp;'; box.appendChild(g); }
+  page.childNodes.forEach(n=>{
+    if(n.nodeType === 3){ if(n.textContent.trim()) box.appendChild(document.createTextNode(n.textContent)); }
+    else if(n.nodeType === 1){ const x = convert(n); if(x) box.appendChild(x); }
+  });
+  const font = 'font-family:'+pcs.fontFamily.replace(/"/g,"'")+';font-size:'+px(pcs.fontSize);
+  return {land, html:'<div style="'+font+'">'+box.innerHTML+'</div>'};
+}
+
+function downloadWord(){
+  if(!pv) return;
+  const pages = [...document.getElementById('printArea').children].map(wordPage);
+  let body = '', sec = 0;
+  pages.forEach((p,i)=>{
+    if(!i || p.land !== pages[i-1].land){
+      if(i) body += '</div><br clear="all" style="page-break-before:always;mso-break-type:section-break">';
+      body += '<div class="'+(p.land?'Land':'Port')+'">'; sec++;
+    } else body += '<br clear="all" style="mso-special-character:line-break;page-break-before:always">';
+    body += p.html;
+  });
+  body += '</div>';
+  /* embedded pictures go in as separate MIME parts, because Word does not read data: links */
+  const images = [];
+  body = body.replace(/src="data:(image\/[a-z+.\-]+);base64,([^"]+)"/g, (m,type,data)=>{
+    const name = 'file:///C:/gpf/img'+images.length+'.'+type.split('/')[1];
+    images.push({name,type,data}); return 'src="'+name+'"';
+  });
+  const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8">'
+    + '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->'
+    + '<style>@page Port{size:595.3pt 841.9pt;margin:28pt}@page Land{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:28pt}'
+    + 'div.Port{page:Port}div.Land{page:Land}p{margin:0 0 6pt}table{border-collapse:collapse}</style></head><body>' + body + '</body></html>';
+  let file = '\ufeff' + html;
+  if(images.length){
+    const B = '----=_gpf_part';
+    file = 'MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="'+B+'"\r\n\r\n--'+B
+      + '\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Location: file:///C:/gpf/doc.htm\r\n\r\n' + html + '\r\n'
+      + images.map(x=>'--'+B+'\r\nContent-Type: '+x.type+'\r\nContent-Transfer-Encoding: base64\r\nContent-Location: '+x.name+'\r\n\r\n'+x.data+'\r\n').join('')
+      + '--'+B+'--';
+  }
+  const rec = currentRecord();
+  const name = [(rec.staffName||'GPF'), pv.docs.length === 1 ? pv.docs[0].label : 'All documents'].join(' - ').replace(/[\\\/:*?"<>|]+/g,'-');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([file], {type:'application/msword'}));
+  a.download = name + '.doc';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
+window.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey) && (e.key==='s'||e.key==='S') && document.getElementById('previewWrap').classList.contains('show')){
+    e.preventDefault(); e.stopImmediatePropagation(); savePageEdits();
+  }
+}, true);
+
+window.addEventListener('beforeunload', e=>{ if(document.getElementById('previewWrap').classList.contains('show') && isDirty()){ e.preventDefault(); e.returnValue=''; } });
+function forceClosePreview(){ pv=null; document.getElementById('previewWrap').classList.remove('show'); const m=document.getElementById('closeGuard'); if(m) m.remove(); }
 function closePreview(){
-  if(!previewDirty){ forceClosePreview(); return; }
+  if(!isDirty()){ forceClosePreview(); return; }
   if(document.getElementById('closeGuard')) return;
   const d=document.createElement('div'); d.id='closeGuard';
   d.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(10,20,30,.6);display:flex;align-items:center;justify-content:center;';
   d.innerHTML=`<div style="background:#fff;border-radius:10px;padding:18px 20px;max-width:420px;box-shadow:0 8px 30px rgba(0,0,0,.4);font-family:inherit;">
     <div style="font-weight:700;font-size:15px;margin-bottom:6px;">⚠ You have edited this page</div>
-    <div style="font-size:13px;line-height:1.5;margin-bottom:14px;">Edits made here are <b>not saved</b> to the record — they will be lost when the preview closes. Print / Save as PDF first if you need them.</div>
+    <div style="font-size:13px;line-height:1.5;margin-bottom:14px;">Your latest changes are <b>not saved yet</b>.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
       <button id="cgKeep" style="padding:7px 12px;border:1px solid #0b2338;background:#0b2338;color:#fff;border-radius:6px;cursor:pointer;">Keep editing</button>
+      <button id="cgSave" style="padding:7px 12px;border:none;background:#065f46;color:#fff;border-radius:6px;cursor:pointer;">💾 Save &amp; close</button>
       <button id="cgPrint" style="padding:7px 12px;border:1px solid #0b2338;background:#fff;color:#0b2338;border-radius:6px;cursor:pointer;">🖨 Print first</button>
       <button id="cgDiscard" style="padding:7px 12px;border:none;background:#7a231d;color:#fff;border-radius:6px;cursor:pointer;">Discard &amp; close</button>
     </div></div>`;
@@ -2639,18 +2854,14 @@ function closePreview(){
   document.getElementById('cgKeep').onclick=()=>d.remove();
   document.getElementById('cgPrint').onclick=()=>{ d.remove(); window.print(); };
   document.getElementById('cgDiscard').onclick=forceClosePreview;
+  document.getElementById('cgSave').onclick=async()=>{ d.remove(); await savePageEdits(); if(!isDirty()) forceClosePreview(); };
 }
 
 document.getElementById('btnPrintAll').addEventListener('click', ()=>{
   const rec = currentRecord();
   if(!rec){ alert('Select or create a record first.'); return; }
   readForm();
-  let html = '';
-  activeDocs().forEach(d=>{ html += d.fn(rec); });
-  document.getElementById('printArea').innerHTML = html;
-  applyPadGap(rec); applyPad(rec);
-  window.__regen = ()=>document.getElementById('btnPrintAll').click();
-  document.getElementById('previewWrap').classList.add('show');
+  openDocs(activeDocs());
 });
 
 /* ============================================================
@@ -2796,7 +3007,7 @@ document.getElementById('btnPrintAll').addEventListener('click', ()=>{
     const f=e.target.files[0]; e.target.value=''; if(!f) return;
     const rd=new FileReader(); rd.onload=()=>exec('insertHTML','<img src="'+rd.result+'" style="width:35mm;height:auto;vertical-align:middle;">'); rd.readAsDataURL(f);
   });
-  $id('wReset').addEventListener('click', ()=>{ if(!window.__regen) return; if(confirm('Discard all your edits and regenerate this preview from the record data?')) window.__regen(); });
+  $id('wReset').addEventListener('click', ()=>{ if(!window.__regen) return; if(confirm('Discard all your edits, including SAVED ones, and regenerate from the record data?')) resetPageEdits(); });
   PA.addEventListener('click', e=>{ if(e.target.tagName==='IMG') lastImg=e.target; });
   PA.addEventListener('keydown', e=>{ if(e.key==='Tab' && !e.shiftKey){ e.preventDefault(); document.execCommand('insertHTML',false,'&emsp;&emsp;'); } });
 })();
